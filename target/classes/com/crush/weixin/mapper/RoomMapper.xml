@@ -1,0 +1,214 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.crush.weixin.mapper.RoomMapper">
+    <insert id="createRoom" parameterType="com.crush.weixin.entity.Room">
+        INSERT INTO `group` (
+            creator_id, group_code, status, group_name, passwd,
+            has_passwd, number_people, introduction
+        )
+        VALUES (
+                   #{creatorId}, #{groupCode}, #{status}, #{groupName}, #{passwd},
+                   #{hasPasswd}, #{numberPeople}, #{introduction}
+               )
+            ON DUPLICATE KEY UPDATE
+                                 group_code = VALUES(group_code),
+                                 status = VALUES(status),
+                                 group_name = VALUES(group_name),
+                                 passwd = VALUES(passwd),
+                                 has_passwd = VALUES(has_passwd),
+                                 number_people = VALUES(number_people),
+                                 introduction = VALUES(introduction)
+    </insert>
+    <select id="getRoomByCreatorid" resultMap="roomResultMap">
+        SELECT * FROM `group` WHERE creator_id = #{creatorid}
+    </select>
+
+    <select id="getRoomByRoomid" resultMap="roomResultMap">
+        SELECT * FROM `group` WHERE group_id = #{roomid}
+    </select>
+
+    <!-- 添加resultMap定义 -->
+    <resultMap id="roomResultMap" type="com.crush.weixin.entity.Room">
+        <id property="groupId" column="group_id"/> <!-- 假设数据库主键字段为id -->
+        <result property="creatorId" column="creator_id"/>
+        <result property="groupCode" column="group_code"/>
+        <result property="status" column="status"/>
+        <result property="groupName" column="group_name"/>
+        <result property="passwd" column="passwd"/>
+        <result property="hasPasswd" column="has_passwd"/>
+        <result property="numberPeople" column="number_people"/>
+        <result property="introduction" column="introduction"/>
+        <result property="createAt" column="create_at"/>
+        <result property="updateAt" column="update_at"/>
+    </resultMap>
+
+        <update id="updateRoomMember" parameterType="com.crush.weixin.entity.Room_member">
+            INSERT INTO group_member (
+                member_id,
+                room_id,
+                still_in,
+                member_latitude,
+                member_longitude,
+                nick_name,
+                avatar_url
+            ) VALUES (
+                         #{memberId},
+                         #{roomId},
+                         #{stillIn},
+                         #{memberLatitude},
+                         #{memberLongitude},
+                         #{nickname},
+                         #{avatarUrl}
+                     )
+                ON DUPLICATE KEY UPDATE
+                                     room_id = VALUES(room_id),
+                                     still_in = VALUES(still_in),
+                                     member_latitude = VALUES(member_latitude),
+                                     member_longitude = VALUES(member_longitude),
+                                     nick_name = VALUES(nick_name),
+                                     avatar_url = VALUES(avatar_url)
+        </update>
+
+    <select id="getRoomMemberByRoomId" parameterType="java.lang.Integer"
+            resultType="com.crush.weixin.entity.Room_member">
+        SELECT
+        member_id AS memberId,      <!-- 数据库字段映射到实体类属性 -->
+        room_id AS roomId,
+        joined_at AS joinedAt,
+        still_in AS stillIn,        <!-- 关键修正：still_in → stillIn -->
+        member_latitude AS memberLatitude,
+        member_longitude AS memberLongitude,
+        nick_name AS nickname,
+        avatar_url AS avatarUrl
+        FROM
+        group_member                <!-- 你的 @TableName("group_member") -->
+        WHERE
+        room_id = #{roomId}
+        AND
+        still_in = 1                <!-- 数据库字段名保持下划线 -->
+        ORDER BY
+        joined_at ASC
+    </select>
+
+    <select id="selectByGroupCode" resultType="int">
+        SELECT IFNULL(
+                       (SELECT group_id FROM `group` WHERE group_code = #{groupCode}),
+                       0
+               )
+    </select>
+    <insert id="record_room_member" parameterType="com.crush.weixin.entity.Room_member_record"
+            useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO group_member_record (
+            group_id,
+            member_id,
+            nickname,
+            number_people,
+            introduction,
+            group_name
+        ) VALUES (
+                     #{groupId,jdbcType=INTEGER},
+                     #{memberId,jdbcType=VARCHAR},
+                     #{nickname,jdbcType=VARCHAR},
+                     #{numberPeople,jdbcType=INTEGER},
+                     #{introduction,jdbcType=VARCHAR},
+                     #{groupName,jdbcType=VARCHAR}
+                 )
+    </insert>
+    <resultMap id="RoomMemberRecordMap" type="com.crush.weixin.entity.Room_member_record">
+        <id column="id" property="id" jdbcType="INTEGER"/>
+        <result column="group_id" property="groupId" jdbcType="INTEGER"/>
+        <result column="member_id" property="memberId" jdbcType="VARCHAR"/>
+        <result column="nickname" property="nickname" jdbcType="VARCHAR"/>
+        <result column="number_people" property="numberPeople" jdbcType="INTEGER"/>
+        <result column="introduction" property="introduction" jdbcType="VARCHAR"/>
+        <result column="group_name" property="groupName" jdbcType="VARCHAR"/>
+        <result column="create_at" property="createAt" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <!-- 根据openid查询房间成员记录 -->
+    <select id="getRoomMemberRecordByOpenid" resultMap="RoomMemberRecordMap" parameterType="java.lang.String">
+        SELECT
+            r.id,
+            r.group_id,
+            r.member_id,
+            r.nickname,
+            r.number_people,
+            r.introduction,
+            r.group_name,
+            r.create_at
+        FROM
+            group_member_record r
+        WHERE
+            r.member_id = #{openid,jdbcType=VARCHAR}
+        ORDER BY
+            r.create_at DESC
+    </select>
+    <update id="close_room" parameterType="java.lang.String">
+        UPDATE group_member
+        SET
+        still_in = 0,
+        joined_at = CURRENT_TIMESTAMP
+        WHERE
+        member_id = #{openid,jdbcType=VARCHAR}
+        AND still_in = 1  <!-- 只更新仍在房间中的记录 -->
+    </update>
+    <update id="close_room_member" parameterType="java.lang.String">
+        UPDATE `group`
+        SET
+        status = 0,
+        update_at = CURRENT_TIMESTAMP
+        WHERE
+        creator_id = #{openid,jdbcType=VARCHAR}
+        AND status = 1  <!-- 只更新当前活跃的房间 -->
+    </update>
+    <!-- RoomMapper.xml -->
+    <select id="get_active_rooms" resultType="com.crush.weixin.entity.Room">
+        SELECT
+            group_id as groupId,
+            creator_id as creatorId,
+            group_code as groupCode,
+            status,
+            create_at as createAt,
+            update_at as updateAt,
+            group_name as groupName,
+            passwd,
+            has_passwd as hasPasswd,
+            number_people as numberPeople,
+            introduction
+        FROM
+            `group`
+        WHERE
+            status = 1
+        ORDER BY
+            create_at DESC
+    </select>
+
+    <!-- 验证房间密码 -->
+    <select id="verify_room_password" resultType="boolean">
+        SELECT
+            CASE
+                WHEN (SELECT passwd FROM `group` WHERE group_id = #{groupId}) = #{passwd}
+                    THEN 1
+                ELSE 0
+                END
+        FROM
+            dual
+        WHERE
+            EXISTS (SELECT 1 FROM `group` WHERE group_id = #{groupId})
+    </select>
+
+    <!-- 检查房间是否已满 -->
+    <select id="full_room" resultType="boolean">
+        SELECT
+            (SELECT COUNT(1)
+             FROM group_member
+             WHERE room_id = #{groupId}
+               AND still_in = 1)
+                >=
+            (SELECT number_people
+             FROM `group`
+             WHERE group_id = #{groupId})
+    </select>
+</mapper>

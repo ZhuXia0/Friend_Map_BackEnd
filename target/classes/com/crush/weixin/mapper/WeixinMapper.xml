@@ -1,0 +1,169 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.crush.weixin.mapper.WeixinMapper">
+    <!-- 根据 openId 查询用户 -->
+    <select id="findByOpenid" resultType="com.crush.weixin.entity.Weixin">
+        SELECT
+            open_id AS openId,
+            nick_name AS nickName,
+            gender,
+            city,
+            province,
+            country,
+            avatar_url AS avatarUrl,
+            union_id AS unionId,
+            is_auth AS isAuth,
+            create_time AS createTime,
+            update_time AS updateTime
+        FROM userinfo
+        WHERE open_id = #{openId}
+    </select>
+    <!-- 插入数据 -->
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO userinfo (
+            open_id,
+            nick_name,
+            gender,
+            city,
+            province,
+            country,
+            avatar_url,
+            union_id,
+            is_auth,
+            create_time,
+            update_time
+        ) VALUES (
+                     #{openId},
+                     #{nickName},
+                     #{gender},
+                     #{city},
+                     #{province},
+                     #{country},
+                     #{avatarUrl},
+                     #{unionId},
+                     #{isAuth},
+                     NOW(),
+                     NOW()
+                 )
+    </insert>
+    <!-- 更新个人信息 -->
+    <update id="updateByOpenId" parameterType="com.crush.weixin.entity.Weixin">
+        UPDATE userinfo
+        <set>
+            <if test="nickName != null">nick_name = #{nickName},</if>
+            <if test="gender != null">gender = #{gender},</if>
+            <if test="city != null">city = #{city},</if>
+            <if test="province != null">province = #{province},</if>
+            <if test="country != null">country = #{country},</if>
+            <if test="avatarUrl != null">avatar_url = #{avatarUrl},</if>
+            <if test="unionId != null">union_id = #{unionId},</if>
+            <if test="isAuth != null">is_auth = #{isAuth},</if>
+            update_time = NOW()
+        </set>
+        WHERE open_id = #{openId}
+    </update>
+    <!-- 每次登录只更新昵称头像 -->
+    <update id="update2ByOpenId" parameterType="com.crush.weixin.entity.Weixin">
+        UPDATE userinfo
+        <set>
+            <if test="nickName != null">nick_name = #{nickName},</if>
+            <if test="avatarUrl != null">avatar_url = #{avatarUrl},</if>
+            update_time = NOW()
+        </set>
+        WHERE open_id = #{openId}
+    </update>
+    <!-- 每次登录只更新昵称头像 -->
+    <insert id="saveShop" parameterType="com.crush.weixin.entity.Shop" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO shop (
+            shopid,
+            location,
+            description,
+            name,
+            image,
+            openid
+        ) VALUES (
+                     #{shopid},
+                     #{location},
+                     #{description},
+                     #{name},
+                     #{image},
+                     #{openid}
+                 )
+    </insert>
+    <select id="findShopByOpenid" resultType="com.crush.weixin.entity.Shop">
+        SELECT
+            id,
+            shopid,
+            location,
+            description,
+            name,
+            image,
+            openid,
+            createTime
+        FROM
+            shop
+        WHERE
+            openid = #{openId}
+        ORDER BY
+            createTime DESC
+    </select>
+    <!-- 根据ID删除店铺 -->
+    <delete id="deleteShopById">
+        DELETE FROM
+            shop
+        WHERE
+            id = #{id}
+    </delete>
+    <!-- 导航记录 -->
+    <insert id="record_navigation" parameterType="com.crush.weixin.entity.Navigation_record" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO navigation_record (
+            openid,
+            id,
+            adcode,
+            address,
+            district,
+            location,
+            name,
+            typecode
+        ) VALUES (
+                     #{openid},
+                     #{id},
+                     #{adcode},
+                     #{address},
+                     #{district},
+                     #{location},
+                     #{name},
+                     #{typecode}
+                 )
+    </insert>
+    <resultMap id="BaseResultMap" type="com.crush.weixin.entity.Navigation_record">
+        <id column="id" property="id" jdbcType="VARCHAR"/>
+        <result column="adcode" property="adcode" jdbcType="VARCHAR"/>
+        <result column="address" property="address" jdbcType="VARCHAR"/>
+        <result column="district" property="district" jdbcType="VARCHAR"/>
+        <result column="location" property="location" jdbcType="VARCHAR"/>
+        <result column="name" property="name" jdbcType="VARCHAR"/>
+        <result column="typecode" property="typecode" jdbcType="VARCHAR"/>
+        <result column="updateTime" property="updateTime" jdbcType="TIMESTAMP"/>
+    </resultMap>
+
+    <select id="findNavigationByOpenid" resultMap="BaseResultMap" parameterType="java.lang.String">
+        SELECT
+            id,
+            adcode,
+            address,
+            district,
+            location,
+            name,
+            typecode,
+            updateTime
+        FROM
+            navigation_record
+        WHERE
+            openid = #{openId,jdbcType=VARCHAR}
+        ORDER BY
+            updateTime DESC
+    </select>
+</mapper>
